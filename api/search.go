@@ -18,6 +18,20 @@ type CodeSearchResult struct {
 	Items      []CodeMatch `json:"items"`
 }
 
+// IssueSearchResult 表示Issue搜索结果
+type IssueSearchResult struct {
+	TotalCount int     `json:"total_count"`
+	Items      []Issue `json:"items"`
+}
+
+// IssueSearchOptions 表示Issue搜索选项
+type IssueSearchOptions struct {
+	Sort    string // 排序字段: comments, created, updated
+	Order   string // 排序顺序: asc, desc
+	Page    int    // 页码
+	PerPage int    // 每页数量
+}
+
 // CodeMatch 表示代码匹配
 type CodeMatch struct {
 	Name        string     `json:"name"`
@@ -82,24 +96,44 @@ func (api *SearchAPI) SearchRepositories(query string) ([]Repository, error) {
 
 // SearchIssues 搜索Issues
 func (api *SearchAPI) SearchIssues(query string) ([]Issue, error) {
+	result, err := api.SearchIssuesAdvanced(query, nil)
+	if err != nil {
+		return nil, err
+	}
+	return result.Items, nil
+}
+
+// SearchIssuesAdvanced 高级搜索Issues，支持分页和排序
+func (api *SearchAPI) SearchIssuesAdvanced(query string, options *IssueSearchOptions) (*IssueSearchResult, error) {
 	values := url.Values{}
 	values.Set("q", query)
-	
+
+	if options != nil {
+		if options.Sort != "" {
+			values.Set("sort", options.Sort)
+		}
+		if options.Order != "" {
+			values.Set("order", options.Order)
+		}
+		if options.Page > 0 {
+			values.Set("page", fmt.Sprintf("%d", options.Page))
+		}
+		if options.PerPage > 0 {
+			values.Set("per_page", fmt.Sprintf("%d", options.PerPage))
+		}
+	}
+
 	resp, err := api.Client.GET("/search/issues", values)
 	if err != nil {
 		return nil, err
 	}
-	
-	var result struct {
-		TotalCount int     `json:"total_count"`
-		Items      []Issue `json:"items"`
-	}
-	
+
+	var result IssueSearchResult
 	if err := json.Unmarshal(resp, &result); err != nil {
 		return nil, fmt.Errorf("解析Issues搜索结果失败: %w", err)
 	}
-	
-	return result.Items, nil
+
+	return &result, nil
 }
 
 // SearchUsers 搜索用户
