@@ -87,11 +87,44 @@ func AddIssueTools(s *server.MCPServer, apiClient *api.GitCodeAPI) {
 		repo, _ := request.Params.Arguments["repo"].(string)
 		title, _ := request.Params.Arguments["title"].(string)
 		body, _ := request.Params.Arguments["body"].(string)
-		
+
 		issue, err := apiClient.Issues.CreateIssue(owner, repo, title, body)
 		if err != nil {
 			return nil, fmt.Errorf("创建Issue失败: %w", err)
 		}
 		return FormatJSONResult(issue)
+	})
+
+	// 添加Issue评论
+	addIssueCommentTool := mcp.NewTool("add_issue_comment",
+		mcp.WithDescription("添加Issue评论"),
+		mcp.WithString("owner",
+			mcp.Required(),
+			mcp.Description("仓库所有者"),
+		),
+		mcp.WithString("repo",
+			mcp.Required(),
+			mcp.Description("仓库名称"),
+		),
+		mcp.WithNumber("issue_number",
+			mcp.Required(),
+			mcp.Description("Issue编号"),
+		),
+		mcp.WithString("body",
+			mcp.Required(),
+			mcp.Description("评论内容"),
+		),
+	)
+	s.AddTool(addIssueCommentTool, func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		owner, _ := request.Params.Arguments["owner"].(string)
+		repo, _ := request.Params.Arguments["repo"].(string)
+		issueNumber, _ := request.Params.Arguments["issue_number"].(float64)
+		body, _ := request.Params.Arguments["body"].(string)
+
+		comment, err := apiClient.Issues.AddComment(owner, repo, int(issueNumber), body)
+		if err != nil {
+			return nil, fmt.Errorf("添加Issue评论失败: %w", err)
+		}
+		return FormatJSONResult(comment)
 	})
 } 
